@@ -4,6 +4,7 @@ import { about, callouts, cp, experience, projects, skills, type Project } from 
 import { ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Mark } from "../lib/icons";
 import { prefersReducedMotion } from "../lib/motion";
 import { onLinkClick, whenSettled } from "../lib/router";
+import { Curve } from "./Curve";
 import { DitherVideo } from "./DitherVideo";
 
 /* Callout anchors in video pixels (1280×720). They sit at the corners of a frame around the
@@ -64,8 +65,11 @@ export function Hero() {
   );
 }
 
-/** The blurred blob, or generated art when the project has it. */
+/** The screenshot, else generated art, else the blurred blob. */
 export function CardArt({ project }: { project: Project }) {
+  if (project.shot) {
+    return <img className="card-shot" src={project.shot} alt="" loading="lazy" />;
+  }
   if (project.image) {
     return <img className="card-image" src={project.image} alt="" loading="lazy" />;
   }
@@ -181,8 +185,8 @@ export function useRailControls() {
 }
 
 export function Work() {
-  const fill = useRef<HTMLSpanElement>(null);
-  const { railRef, step } = useRailControls();
+  // WebGL2 drum; the plain card rail only if the browser has no WebGL2.
+  const [noGl, setNoGl] = useState(false);
   return (
     <section className="section" id="work" data-reveal-group>
       <div className="section-head reveal">
@@ -191,34 +195,15 @@ export function Work() {
         </h2>
         <p className="mono">{projects.length} projects · 2025—2026</p>
       </div>
-
-      <div
-        className="card-rail"
-        ref={railRef}
-        role="region"
-        aria-label="Projects"
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          const max = el.scrollWidth - el.clientWidth;
-          fill.current?.style.setProperty("--p", String(max > 0 ? el.scrollLeft / max : 1));
-        }}>
-        {projects.map((project) => (
-          <ProjectCard key={project.slug} project={project} />
-        ))}
-      </div>
-      <div className="rail-foot">
-        <div className="rail-progress" aria-hidden>
-          <span ref={fill} />
+      {noGl ? (
+        <div className="card-rail" role="region" aria-label="Projects">
+          {projects.map((project) => (
+            <ProjectCard key={project.slug} project={project} />
+          ))}
         </div>
-        <div className="rail-arrows">
-          <button type="button" className="rail-arrow glass" onClick={() => step(-1)} aria-label="Previous projects">
-            <ArrowLeft size={15} />
-          </button>
-          <button type="button" className="rail-arrow glass" onClick={() => step(1)} aria-label="Next projects">
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      </div>
+      ) : (
+        <Curve projects={projects} onUnsupported={setNoGl} />
+      )}
     </section>
   );
 }

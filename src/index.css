@@ -479,6 +479,7 @@ figure {
   flex: 1;
   width: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
 }
 
@@ -514,6 +515,17 @@ figure {
   transition: scale 800ms var(--ease-out);
 }
 
+.card-shot {
+  width: 100%;
+  min-width: 0;
+  justify-self: stretch;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #0000000f, 0 18px 40px -22px #00000059;
+  transition: scale 800ms var(--ease-out);
+}
+
 .card-title {
   font-size: 1.1875rem;
   font-weight: 500;
@@ -537,6 +549,9 @@ figure {
   .project-card:hover .card-blob,
   .project-card:hover .card-image {
     scale: 1.16;
+  }
+  .project-card:hover .card-shot {
+    scale: 1.04;
   }
 }
 
@@ -601,6 +616,82 @@ figure {
 
 .rail-arrow:active {
   transform: scale(0.94);
+}
+
+/* ---------- Work: curved slider (WebGL drum, see Curve.tsx) ---------- */
+
+.curve {
+  position: relative;
+  /* Full bleed: the drum's ends run to the viewport edges. Height is set from JS. */
+  margin-inline: calc(50% - 50vw);
+  touch-action: pan-y;
+  /* A sideways trackpad swipe spins the ring, never the browser's back/forward gesture. */
+  overscroll-behavior-x: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+
+.curve canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .curve {
+    cursor: grab;
+  }
+}
+
+.curve.is-dragging {
+  cursor: grabbing;
+}
+
+.curve:focus-visible canvas {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.curve-caption {
+  display: grid;
+  justify-items: center;
+  margin: 1.5rem 0 0;
+  text-align: center;
+}
+
+.curve-name {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  animation: curve-name 140ms var(--ease-out);
+}
+
+.curve-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.curve-meta {
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--quiet);
+}
+
+/* Each new name fades up from half opacity. No blur: the reference keeps its caption crisp while
+   the strip is moving, and a fast scroll changes the name every few frames. */
+@keyframes curve-name {
+  from {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curve-name {
+    animation: none;
+  }
 }
 
 /* ---------- Experience: stat card ---------- */
@@ -1054,6 +1145,10 @@ figure {
 
 .detail-hero .card-image {
   width: min(100%, 460px);
+}
+
+.detail-hero .card-shot {
+  border-radius: 16px;
 }
 
 .detail-hero .headline {

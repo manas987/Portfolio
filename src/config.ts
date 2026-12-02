@@ -4,6 +4,10 @@
  * silently resolves to undefined in the browser.
  */
 
+// Bun only inlines vars that are set; an unset one stays a raw `process.env.X`, which throws in
+// the browser. An empty stand-in makes it read as undefined, so the fallbacks below apply.
+(globalThis as { process?: unknown }).process ??= { env: {} };
+
 const text = (value: string | undefined) => (value ?? "").trim();
 const flag = (value: string | undefined, fallback: boolean) => {
   const raw = text(value).toLowerCase();

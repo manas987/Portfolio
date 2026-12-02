@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
+import { haltScroll } from "./scroll";
 
 let settled: Promise<unknown> = Promise.resolve();
 
@@ -28,6 +29,7 @@ function transition(update: () => void, after?: () => void) {
  * hero morphs back into it instead of exiting alone. The name is cleared once settled.
  */
 function landOnCard(slug: string | undefined) {
+  haltScroll();
   const card = slug ? document.getElementById(`card-${slug}`) : null;
   if (!card) return false;
   card.style.viewTransitionName = `card-${slug}`;
@@ -76,7 +78,10 @@ export function navigate(to: string) {
       window.dispatchEvent(new Event("navigate"));
     },
     () => {
-      if (!(to === "/" && landOnCard(leaving))) window.scrollTo(0, 0);
+      if (!(to === "/" && landOnCard(leaving))) {
+        haltScroll();
+        window.scrollTo(0, 0);
+      }
     },
   );
 }

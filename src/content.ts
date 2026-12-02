@@ -10,6 +10,8 @@ export type Project = {
   tint: [string, string];
   /** Optional generated art (public/work/<slug>-art.png). Replaces the blob when set. */
   image?: string;
+  /** Screenshot (public/work/<slug>-shot.jpg) for the slider, cards and project hero. Falls back to the art. */
+  shot?: string;
   /** Plain description a recruiter understands without context. Leads the work list. */
   what: string;
   /** The hardest thing in it. The hook, used on the detail page. */
@@ -55,6 +57,7 @@ const all: Project[] = [
     tagline: "Event-driven trading system",
     tint: ["#7aa2ff", "#c9d8ff"],
     image: "/work/centralized-exchange-art.webp",
+    shot: "/work/centralized-exchange-shot.jpg",
     title: "Centralized Exchange",
     year: "2026",
     what: "A seven-service exchange with an in-memory order book, a matching engine, and Kafka-based event flow between services.",
@@ -159,6 +162,7 @@ const all: Project[] = [
     tagline: "Transactional booking engine",
     tint: ["#b08968", "#e9dcc9"],
     image: "/work/resort-booking-art.webp",
+    shot: "/work/resort-booking-shot.jpg",
     title: "Resort Booking",
     year: "2026",
     what: "Direct booking for a 76-key resort, with an AI-assisted enquiry inbox for staff.",
@@ -259,6 +263,7 @@ const all: Project[] = [
     tagline: "Web and mobile rental marketplace",
     tint: ["#68afa7", "#f0dfc3"],
     image: "/work/retromobi-art.webp",
+    shot: "/work/retromobi-shot.jpg",
     title: "RetroMobi",
     year: "2026",
     what: "A scooter rental marketplace for India: a web app and two Expo apps, for riders and rental shops, on one backend.",
@@ -349,6 +354,7 @@ const all: Project[] = [
     tagline: "On-device voice assistant",
     tint: ["#ff7a9c", "#ffd0b8"],
     image: "/work/bella-art.webp",
+    shot: "/work/bella-shot.jpg",
     title: "Bella",
     year: "2026",
     what: "A macOS voice assistant that runs entirely on-device, with spoken replies and system control.",
@@ -439,6 +445,7 @@ const all: Project[] = [
     tagline: "Email delivery infrastructure",
     tint: ["#f2b35b", "#ffe7c2"],
     image: "/work/smtp-art.webp",
+    shot: "/work/smtp-shot.jpg",
     title: "SMTP Engine",
     year: "2026",
     what: "Outbound email infrastructure that delivers directly to recipient mail servers, with DKIM signing and domain authentication. No mail library.",
@@ -528,6 +535,7 @@ const all: Project[] = [
     tagline: "Real-time work tracker",
     tint: ["#7497e8", "#d9eeff"],
     image: "/work/blueline-art.webp",
+    shot: "/work/blueline-shot.jpg",
     title: "Blueline",
     year: "2026",
     what: "A work tracker for small teams, with boards, sections and issues that update live across clients.",
@@ -609,6 +617,7 @@ const all: Project[] = [
     tagline: "Personal operations dashboard",
     tint: ["#b7d3a8", "#f5d9e4"],
     image: "/work/life-os-art.webp",
+    shot: "/work/life-os-shot.jpg",
     title: "LifeOS",
     year: "2026",
     what: "A dashboard for tasks, habits and personal finance, with cross-domain charts and alerts.",
@@ -632,6 +641,7 @@ const all: Project[] = [
     tagline: "Framework-free agent runtime",
     tint: ["#9b8cff", "#d8f0ff"],
     image: "/work/agent-harness-art.webp",
+    shot: "/work/agent-harness-shot.jpg",
     title: "AI Agent Harness",
     year: "2026",
     what: "A command-line AI agent with the tool-calling loop implemented directly, without a framework.",
@@ -654,6 +664,7 @@ const all: Project[] = [
     tagline: "Real-time messaging",
     tint: ["#5ccfa8", "#d4f5e6"],
     image: "/work/realtime-chat-art.webp",
+    shot: "/work/realtime-chat-shot.jpg",
     title: "Real-Time Chat",
     year: "2025",
     what: "A messaging app with authentication, user search and persistent history, delivered over WebSockets.",
@@ -677,6 +688,7 @@ const all: Project[] = [
     tagline: "Multiplayer game server",
     tint: ["#ad94df", "#fce0cf"],
     image: "/work/tic-tac-toe-art.webp",
+    shot: "/work/tic-tac-toe-shot.jpg",
     title: "Multiplayer Tic Tac Toe",
     year: "2026",
     what: "Two-player Tic Tac Toe over WebSockets, with room codes and boards from 3×3 to 8×8.",
@@ -750,6 +762,7 @@ const all: Project[] = [
     tagline: "Frontend redesign",
     tint: ["#609a86", "#d6eff5"],
     image: "/work/indianhikes-revamp-art.webp",
+    shot: "/work/indianhikes-revamp-shot.jpg",
     title: "IndianHikes Revamp",
     year: "2026",
     what: "A frontend redesign concept for IndianHikes: trek discovery, listings and detail pages.",
@@ -769,6 +782,7 @@ const all: Project[] = [
     tagline: "Canvas browser game",
     tint: ["#f3ae78", "#ffe8ab"],
     image: "/work/modi-bird-art.webp",
+    shot: "/work/modi-bird-shot.jpg",
     title: "Modi Bird",
     year: "2026",
     what: "A browser game rendered on an HTML canvas.",
