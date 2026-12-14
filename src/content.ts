@@ -757,6 +757,28 @@ const all: Project[] = [
   },
 
   {
+    slug: "whoopers-revamp",
+    kind: "product",
+    tagline: "Frontend redesign",
+    tint: ["#f6d44c", "#dbe4f2"],
+    shot: "/work/whoopers-revamp-shot.jpg",
+    title: "Whoopers Revamp",
+    year: "2026",
+    what: "A frontend redesign concept for Whoopers, a chain of themed backpacker hostels across Himachal and Goa.",
+    problem: "Turning flat destination photos into layered halftone prints that move in depth with the cursor, without dropping frames.",
+    stack: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Canvas", "Lenis"],
+    repo: "https://github.com/manas987/whoopers-frontend-revamp",
+    live: "https://web-blue-nu-35.vercel.app",
+    body: [
+      "Each destination photo ships with a depth map, which splits it into four layers (trees, near mountains, far mountains, sky). Every layer is printed as a four-ink halftone on its own canvas and drifts with the cursor by a different amount, so the scene reads in 3D.",
+      "The search bar morphs one panel between destination, dates and guests, sizing and positioning itself so it never jumps or rebounds. Reviews are postcards with stamps and postmarks, and the footer closes on a halftone beach.",
+    ],
+    facts: [
+      { label: "Depth layers", value: "4" },
+      { label: "Destinations", value: "6" },
+    ],
+  },
+  {
     slug: "indianhikes-revamp",
     kind: "product",
     tagline: "Frontend redesign",
@@ -809,6 +831,7 @@ const order = [
   "agent-harness",
   "realtime-chat",
   "tic-tac-toe",
+  "whoopers-revamp",
   "indianhikes-revamp",
   "modi-bird",
 ];
