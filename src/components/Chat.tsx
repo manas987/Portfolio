@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { config } from "../config";
-import { ArrowUp, Close, Message } from "../lib/icons";
+import { ArrowUp, Close } from "../lib/icons";
+import { EyeTracker } from "./EyeTracker";
 
 type Turn = { role: "user" | "model"; text: string };
 
@@ -18,6 +19,9 @@ export function Chat() {
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
+  const hoverTimer = useRef(0);
+  const hoverOpened = useRef(false);
+  const [hovered, setHovered] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -51,6 +55,17 @@ export function Chat() {
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
   }, [turns]);
+
+  // Folds itself away after 0.7s of nobody using it: the mouse is off the ball and the panel,
+  // nothing is typed, no answer is streaming. Every keystroke and streamed chunk restarts
+  // the clock. Hover-capable devices only: on touch there is no "pointer left" to go on,
+  // so the panel stays until it is closed.
+  useEffect(() => {
+    if (!open || hovered || draft || busy) return;
+    if (!window.matchMedia("(hover: hover)").matches) return;
+    const timer = window.setTimeout(() => setOpen(false), 700);
+    return () => window.clearTimeout(timer);
+  }, [open, hovered, draft, busy, turns]);
 
   if (!config.chat.enabled) return null;
 
@@ -119,12 +134,33 @@ export function Chat() {
       <button
         type="button"
         className="chat-bubble"
-        onClick={() => setOpen((v) => !v)}
+        // Hover opens, after a beat so a cursor passing the corner does not trigger it. Mouse
+        // only: touch and pen get the click. The click right after a hover-open keeps the panel
+        // open instead of toggling it shut under the cursor that just opened it.
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "mouse") return;
+          setHovered(true);
+          if (open) return;
+          hoverTimer.current = window.setTimeout(() => {
+            hoverOpened.current = true;
+            setOpen(true);
+          }, 120);
+        }}
+        onPointerLeave={() => {
+          setHovered(false);
+          window.clearTimeout(hoverTimer.current);
+          hoverOpened.current = false;
+        }}
+        onClick={() => {
+          window.clearTimeout(hoverTimer.current);
+          setOpen((v) => (hoverOpened.current ? true : !v));
+          hoverOpened.current = false;
+        }}
         aria-expanded={open}
         aria-controls="chat-panel"
         aria-label={open ? "Close the portfolio agent" : "Ask about this work"}
       >
-        {open ? <Close size={17} /> : <Message size={19} />}
+        <EyeTracker shape="Ball" size={48} eyeScale={1.5} talk={false} within="html" />
       </button>
 
       <div
@@ -135,6 +171,8 @@ export function Chat() {
         aria-label={`${config.chat.name}, portfolio agent`}
         aria-modal="false"
         ref={panelRef}
+        onPointerEnter={(e) => e.pointerType === "mouse" && setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
         inert={!open}
       >
         <div className="chat-head">

@@ -63,12 +63,6 @@ export const SoundOff = ({ size = 14, className }: IconProps) => (
   </svg>
 );
 
-export const Message = ({ size = 18, className }: IconProps) => (
-  <svg {...base(size)} className={className} strokeWidth={1.15}>
-    <path d="M13.5 9.2a2.3 2.3 0 0 1-2.3 2.3H6.4L3.5 13.7V5.3A2.3 2.3 0 0 1 5.8 3h5.4a2.3 2.3 0 0 1 2.3 2.3Z" />
-  </svg>
-);
-
 /**
  * The mark: a pixel-font lowercase m built from dither cells that shrink and break apart
  * toward the bottom, the way the hero's head dissolves. [column, row, size] on a 5-wide grid.
