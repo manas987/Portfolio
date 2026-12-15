@@ -5,6 +5,7 @@ import { onLinkClick } from "../lib/router";
 import { Architecture, inline } from "./Architecture";
 import { BookingRaceDemo, OrderBookDemo } from "./Demos";
 import { CardArt, ProjectCard, useRailControls } from "./Sections";
+import { TiltCard } from "./TiltCard";
 
 export function ProjectPage({ slug }: { slug: string }) {
   const index = projects.findIndex((p) => p.slug === slug);
@@ -61,7 +62,15 @@ export function ProjectPage({ slug }: { slug: string }) {
           )}
         </div>
         <span className="card-art">
-          <CardArt project={project} />
+          {project.shot ? (
+            <TiltCard
+              src={project.shot}
+              href={project.live ?? project.repo}
+              label={`Open ${project.title} ${project.live ? "live site" : "repository"}`}
+            />
+          ) : (
+            <CardArt project={project} />
+          )}
         </span>
 
         <div className="detail-strip">
