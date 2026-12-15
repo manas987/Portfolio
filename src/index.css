@@ -2582,13 +2582,6 @@ figure {
   stroke-linecap: round;
 }
 
-/* soft pink: blurred so the cheek glows rather than sitting on the
-   face as a disc */
-.eyt-cheek {
-  fill: #ff8fb1;
-  filter: blur(1.2px);
-}
-
 /* the hop squashes from the floor, so it scales from the bottom */
 .eyt-ball {
   transform-origin: 50% 100%;

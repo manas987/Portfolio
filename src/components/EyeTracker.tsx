@@ -213,7 +213,7 @@ export function EyeTracker({
   /* something to look at instead of the pointer, asked every
      frame so it can be an element that is still being written */
   gaze,
-  /* ^ ^ eyes, a small smile and pink cheeks */
+  /* ^ ^ eyes and a small smile */
   happy = false,
 }: {
   follow?: number;
@@ -265,7 +265,6 @@ export function EyeTracker({
   const eyes = useRef<(SVGGElement | null)[]>([]);
   const mouthEl = useRef<SVGGElement>(null);
   const brows = useRef<(SVGPathElement | null)[]>([]);
-  const cheeks = useRef<(SVGEllipseElement | null)[]>([]);
   const faceEl = useRef<SVGGElement>(null);
   const ballEl = useRef<SVGSVGElement>(null);
   const knobs = useRef({ follow, bounce, eyeScale, thinking, speaking, gaze, happy });
@@ -296,7 +295,7 @@ export function EyeTracker({
        are (thinking), and how open the mouth is (speaking) */
     let squint = 0;
     let mouth = 0;
-    /* how happy (^ ^ and blush), how asleep, and how far the whole
+    /* how happy (^ ^), how asleep, and how far the whole
        face is tipped to one side — the same easing as the two above */
     let joy = 0;
     let sleep = 0;
@@ -450,23 +449,6 @@ export function EyeTracker({
         b.style.opacity = at.z < 0.05 ? "0" : squint.toFixed(2);
       });
 
-      /* ── the cheeks: pink, below and outside each eye ───────────
-         On the sphere like everything else, so they slide round and
-         narrow with the turn. Soft rather than solid: a blush that
-         is a hard disc reads as a sticker. */
-      [-1, 1].forEach((side, i) => {
-        const c = cheeks.current[i];
-        if (!c) return;
-        const at = onBall(side * (g0 + 0.2), 0.2);
-        const near = clamp(at.z, 0, 1);
-        const k = 0.45 + 0.55 * near;
-        c.setAttribute("rx", (8 * k * (0.7 + 0.3 * near)).toFixed(2));
-        c.setAttribute("ry", (4.5 * k).toFixed(2));
-        c.setAttribute("cx", at.x.toFixed(2));
-        c.setAttribute("cy", at.y.toFixed(2));
-        c.style.opacity = at.z < 0.05 ? "0" : (0.75 * joy).toFixed(2);
-      });
-
       /* ── the mouth: a point below the eyes, on the same sphere ──
          Same rotation as the eyes, with the y the eyes never needed
          (they sit on the equator; the mouth sits below it). Shut, it
@@ -582,7 +564,7 @@ export function EyeTracker({
         t.ty = -0.3;
       } else if (mood.happy) {
         /* smiling, it faces you: the pointer pulls it only a little,
-           so the ^ ^ and the cheeks stay on the front of the ball */
+           so the ^ ^ and the smile stay on the front of the ball */
         t.tx = p.tx * 0.35;
         t.ty = p.ty * 0.35;
       } else {
@@ -767,16 +749,6 @@ export function EyeTracker({
         <path ref={bodyEl} className="eyt-body" d={shown.current ? outline(shown.current) : body} />
         <g clipPath={`url(#${clip})`}>
         <g ref={faceEl}>
-        {[0, 1].map((i) => (
-          <ellipse
-            key={`cheek-${i}`}
-            className="eyt-cheek"
-            style={{ opacity: 0 }}
-            ref={(n) => {
-              cheeks.current[i] = n;
-            }}
-          />
-        ))}
         {[0, 1].map((i) => (
           <g key={i} ref={(n) => { eyes.current[i] = n; }}>
             <rect
