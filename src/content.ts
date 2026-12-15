@@ -757,6 +757,33 @@ const all: Project[] = [
   },
 
   {
+    slug: "splitguys",
+    kind: "product",
+    tagline: "Split bills with friends",
+    tint: ["#f3e7a8", "#e9b48a"],
+    shot: "/work/splitguys-shot.jpg",
+    title: "SplitGuys",
+    year: "2026",
+    what: "An open-source Splitwise alternative for web and Android: add a shared expense, see who owes whom, and record the payback.",
+    problem: "Keeping money exact and every device in sync, even offline: an expense added on a phone with no signal has to land once, in order, and show up on everyone else's screen within a second.",
+    stack: ["Next.js", "React Native", "Expo", "TypeScript", "PostgreSQL", "React Query", "Ably", "Bun"],
+    repo: "https://github.com/manas987/SplitGuys",
+    live: "https://split-guys-wine.vercel.app",
+    body: [
+      "One monorepo holds the Next.js web app and API, the Expo Android app, and shared packages for money maths, validation and the API client, so both apps split a bill with exactly the same code. Amounts are integers in minor units, so a ₹100 bill split three ways never loses a paisa.",
+      "It works offline first. Data is cached on the device and opens instantly; writes save locally, show as normal rows with a small Saving mark, and upload in order in the background with client-generated ids so a retry never makes a duplicate. When anything changes, the server pings every affected person over a WebSocket and their screens refresh on their own.",
+    ],
+    decisions: [
+      { title: "Integer money", body: "Every amount is a `bigint` of minor units. Splits hand out leftover paise deterministically, so totals always add up." },
+      { title: "Ping, don't push data", body: "Realtime messages only say `changed`; devices pull fresh data themselves. Nothing private goes through the socket, and a missed ping costs nothing." },
+      { title: "Idempotent creates", body: "Clients send their own uuid. Replaying a queued write returns the existing row instead of a second one." },
+    ],
+    facts: [
+      { label: "Platforms", value: "Web + Android" },
+      { label: "Works offline", value: "Yes" },
+    ],
+  },
+  {
     slug: "whoopers-revamp",
     kind: "product",
     tagline: "Frontend redesign",
@@ -821,6 +848,7 @@ const all: Project[] = [
 
 // Strongest work first. The PRODUCT / BUILD tag on each card carries the distinction.
 const order = [
+  "splitguys",
   "centralized-exchange",
   "resort-booking",
   "retromobi",
