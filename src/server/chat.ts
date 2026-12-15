@@ -96,6 +96,9 @@ export async function handleChat(request: Request): Promise<Response> {
   }
 
   const key = process.env.GEMINI_API_KEY;
+  // Local dev with no key: a canned answer, after a pause and streamed a few words at a time,
+  // so the thinking pose, the dust and the word fade can all be seen without a model.
+  if (!key && process.env.NODE_ENV !== "production") return devReply();
   if (!key) {
     return new Response("The chat agent is not configured.", { status: 503 });
   }
@@ -189,4 +192,25 @@ export async function handleChat(request: Request): Promise<Response> {
       "cache-control": "no-store",
     },
   });
+}
+
+const DEV_REPLY =
+  "This is a placeholder answer from local development. The real agent needs GEMINI_API_KEY, " +
+  "but this is enough to watch me think, puff out some dust, and stream the words in one by one.";
+
+function devReply(): Response {
+  const words = DEV_REPLY.split(/(?<= )/);
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    async start(controller) {
+      await wait(1800);
+      for (let i = 0; i < words.length; i += 3) {
+        controller.enqueue(encoder.encode(words.slice(i, i + 3).join("")));
+        await wait(90);
+      }
+      controller.close();
+    },
+  });
+  return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8" } });
 }

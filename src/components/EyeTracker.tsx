@@ -103,6 +103,8 @@ const LINES = [
 const TINTS = ["#3b5bff", "#179c52", "#e0307f"];
 const KEY_MS = 38;
 const HOLD_MS = 1500;
+/* how long nobody has to move, click or type before it dozes off */
+const NAP_MS = 20000;
 
 /* ── the body, in three shapes ──────────────────────────────
    The eyes are worked out on a sphere whatever the body is, so
@@ -203,6 +205,16 @@ export function EyeTracker({
   /* the box it watches inside, as a selector; left unset it is the
      card, stage or board it sits in */
   within,
+  /* eyes up and off to the side, narrowed, wandering: waiting on
+     an answer. Wins over everything else. */
+  thinking = false,
+  /* the mouth is open */
+  speaking = false,
+  /* something to look at instead of the pointer, asked every
+     frame so it can be an element that is still being written */
+  gaze,
+  /* ^ ^ eyes, a small smile and pink cheeks */
+  happy = false,
 }: {
   follow?: number;
   bounce?: number;
@@ -216,6 +228,10 @@ export function EyeTracker({
   idle?: boolean;
   talk?: boolean;
   within?: string;
+  thinking?: boolean;
+  speaking?: boolean;
+  gaze?: () => Element | null | undefined;
+  happy?: boolean;
 } = {}) {
   const still = stillness();
   const pokes = talk && !idle;
@@ -247,8 +263,13 @@ export function EyeTracker({
     setTalking(false);
   };
   const eyes = useRef<(SVGGElement | null)[]>([]);
-  const knobs = useRef({ follow, bounce, eyeScale });
-  knobs.current = { follow, bounce, eyeScale };
+  const mouthEl = useRef<SVGGElement>(null);
+  const brows = useRef<(SVGPathElement | null)[]>([]);
+  const cheeks = useRef<(SVGEllipseElement | null)[]>([]);
+  const faceEl = useRef<SVGGElement>(null);
+  const ballEl = useRef<SVGSVGElement>(null);
+  const knobs = useRef({ follow, bounce, eyeScale, thinking, speaking, gaze, happy });
+  knobs.current = { follow, bounce, eyeScale, thinking, speaking, gaze, happy };
   const base = STYLES[look] ?? SLANT;
   const eye = {
     w: base.w * eyeScale * eyeWidth,
@@ -265,20 +286,60 @@ export function EyeTracker({
        its speed, and where it is heading — one spring on a point,
        read as a turn when the eyes are drawn */
     const t = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 };
+    /* where the pointer (or the idle glance) alone would have it look */
+    const p = { tx: 0, ty: 0 };
     let raf = 0;
     let prev = 0;
     let blink = 0;
     let nextBlink = performance.now() + 2200;
+    /* eased toward their targets each frame: how narrowed the eyes
+       are (thinking), and how open the mouth is (speaking) */
+    let squint = 0;
+    let mouth = 0;
+    /* how happy (^ ^ and blush), how asleep, and how far the whole
+       face is tipped to one side — the same easing as the two above */
+    let joy = 0;
+    let sleep = 0;
+    let lean = 0;
+    /* ── the hop ─────────────────────────────────────────────
+       A squash-and-stretch jump, played once when it starts
+       talking (a big one: "oh! I know!") and when it is woken (a
+       small one: a start). Written onto the whole svg, so the ball,
+       face and all leave the button's shadow behind on the floor. */
+    let hopAt = -1e9;
+    let hopAmp = 1;
+    const hop = (amp: number) => {
+      if (still) return;
+      hopAt = performance.now();
+      hopAmp = amp;
+    };
+    let wasSpeaking = false;
+    /* the last time anyone moved, clicked or typed; long enough
+       after it, it falls asleep */
+    let lastActive = performance.now();
+    const wake = () => {
+      if (sleep > 0.5) hop(0.55);
+      lastActive = performance.now();
+    };
 
     const draw = (now: number) => {
-      /* a blink is 160ms down and up, as a squash on each eye */
+      /* a blink is 160ms down and up, as a squash on each eye —
+         twice as slow while thinking, which reads as considering */
+      const blinkMs = knobs.current.thinking ? 320 : 160;
       let lid = 1;
       if (now > nextBlink) {
         blink = now;
-        nextBlink = now + (idle ? 2000 : 2600 + Math.random() * 3200);
+        nextBlink = now + (idle ? 2000 : knobs.current.thinking ? 1600 : 2600 + Math.random() * 3200);
       }
       const since = now - blink;
-      if (since < 160) lid = 1 - 0.9 * Math.sin((since / 160) * Math.PI);
+      if (since < blinkMs) lid = 1 - 0.9 * Math.sin((since / blinkMs) * Math.PI);
+      /* asleep, the lids come all the way down */
+      lid *= 1 - 0.95 * sleep;
+
+      /* the head tilt is a turn of the whole face about the ball's
+         centre, under the sphere maths: the ball is round, so only
+         the features can be seen to go */
+      faceEl.current?.setAttribute("transform", `rotate(${lean.toFixed(2)} 50 50)`);
 
       /* the turn that brings the front of the ball to the face's
          spot: yaw about the vertical, pitch about the horizontal */
@@ -317,7 +378,11 @@ export function EyeTracker({
            radius, clamped so it never exceeds half a side. */
         const e0 = eyeNow.current;
         const w = e0.w * sx;
-        const h = Math.max(0.6, e0.h * k * lid);
+        /* happy closes the eye from below into its ^: the open eye
+           squashes as the arc fades in over it */
+        /* asleep does the same into the other curve, a closed lid ‿ */
+        const shut = Math.max(joy, sleep);
+        const h = Math.max(0.6, e0.h * k * lid * (1 - 0.85 * shut));
         const rect = g.firstElementChild as SVGRectElement | null;
         if (rect) {
           rect.setAttribute("x", (-w / 2).toFixed(2));
@@ -325,6 +390,19 @@ export function EyeTracker({
           rect.setAttribute("width", w.toFixed(2));
           rect.setAttribute("height", h.toFixed(2));
           rect.setAttribute("rx", Math.min(e0.r, w / 2, h / 2).toFixed(2));
+          rect.style.opacity = (1 - shut).toFixed(2);
+        }
+        const arc = rect?.nextElementSibling as SVGPathElement | null | undefined;
+        if (arc) {
+          const aw = e0.w * 0.7 * sx;
+          const ah = e0.h * 0.45 * k;
+          /* happy bows up (^), asleep hangs down (‿) */
+          const bow = joy >= sleep ? -1 : 1;
+          arc.setAttribute(
+            "d",
+            `M${(-aw).toFixed(2)} ${(-bow * ah * 0.35).toFixed(2)} Q0 ${(bow * ah * 1.1).toFixed(2)} ${aw.toFixed(2)} ${(-bow * ah * 0.35).toFixed(2)}`,
+          );
+          arc.style.opacity = shut.toFixed(2);
         }
         g.setAttribute(
           "transform",
@@ -332,6 +410,141 @@ export function EyeTracker({
         );
         g.style.opacity = z2 < 0.05 ? "0" : "1";
       });
+
+      /* ── the brows: only while thinking, the 🤔 pair ────────────
+         What makes the face "thinking" is that the two brows
+         disagree: the left one lifted high and nearly flat, bobbing
+         a slow "hmm"; the right one sitting low, right on its eye,
+         its OUTER end curving down. Matching brows read as surprise
+         (both up) or worry (both slanted in), and a low brow slanted
+         toward the nose reads as anger — the first try did that and
+         looked evil. They rise out of the eyes as they fade in, so
+         they arrive instead of appearing. */
+      const onBall = (x0: number, y0: number) => {
+        const z0 = Math.sqrt(Math.max(0, 1 - x0 * x0 - y0 * y0));
+        const x1 = x0 * cy + z0 * sy;
+        const z1 = -x0 * sy + z0 * cy;
+        return { x: 50 + x1 * R, y: 50 + (y0 * cp - z1 * sp) * R, z: y0 * sp + z1 * cp };
+      };
+      const hmm = 0.035 * (0.5 + 0.5 * Math.sin(now / 320));
+      const rise = (1 - squint) * 0.12;
+      [-g0, g0].forEach((x0, i) => {
+        const b = brows.current[i];
+        if (!b) return;
+        const raised = i === 0;
+        const at = onBall(x0, (raised ? -0.46 - hmm : -0.33) + rise);
+        const near = clamp(at.z, 0, 1);
+        const k = 0.45 + 0.55 * near;
+        const bw = eyeNow.current.w * 0.85 * k * (0.7 + 0.3 * near);
+        /* the raised brow is a shallow arch; the low one a deeper
+           arch, hugging the top of its eye */
+        const bh = (raised ? 2 : 4) * k;
+        b.setAttribute("d", `M${(-bw).toFixed(2)} ${(bh / 2).toFixed(2)} Q0 ${(-bh * 1.5).toFixed(2)} ${bw.toFixed(2)} ${(bh / 2).toFixed(2)}`);
+        /* clockwise turns drop the right end: on the low brow that
+           is its outer end, which is the emoji's droop. The raised one
+           tips the other way by a hair, its outer end up. */
+        b.setAttribute(
+          "transform",
+          `translate(${at.x.toFixed(2)} ${at.y.toFixed(2)}) rotate(${(tilt + (raised ? -4 : 9)).toFixed(2)})`,
+        );
+        b.style.opacity = at.z < 0.05 ? "0" : squint.toFixed(2);
+      });
+
+      /* ── the cheeks: pink, below and outside each eye ───────────
+         On the sphere like everything else, so they slide round and
+         narrow with the turn. Soft rather than solid: a blush that
+         is a hard disc reads as a sticker. */
+      [-1, 1].forEach((side, i) => {
+        const c = cheeks.current[i];
+        if (!c) return;
+        const at = onBall(side * (g0 + 0.2), 0.2);
+        const near = clamp(at.z, 0, 1);
+        const k = 0.45 + 0.55 * near;
+        c.setAttribute("rx", (8 * k * (0.7 + 0.3 * near)).toFixed(2));
+        c.setAttribute("ry", (4.5 * k).toFixed(2));
+        c.setAttribute("cx", at.x.toFixed(2));
+        c.setAttribute("cy", at.y.toFixed(2));
+        c.style.opacity = at.z < 0.05 ? "0" : (0.75 * joy).toFixed(2);
+      });
+
+      /* ── the mouth: a point below the eyes, on the same sphere ──
+         Same rotation as the eyes, with the y the eyes never needed
+         (they sit on the equator; the mouth sits below it). Shut, it
+         is not drawn at all — the face is eyes-only until it talks.
+         Thinking draws the other mouth in the same spot: a small
+         frown, the "hmm" face, faded in as the open one fades out. */
+      const m = mouthEl.current;
+      const rect = m?.firstElementChild as SVGRectElement | null | undefined;
+      const frown = rect?.nextElementSibling as SVGPathElement | null | undefined;
+      if (m && rect && frown) {
+        const y0 = 0.36;
+        const z0 = Math.sqrt(1 - y0 * y0);
+        const x1 = z0 * sy;
+        const z1 = z0 * cy;
+        const y2 = y0 * cp - z1 * sp;
+        const z2 = y0 * sp + z1 * cp;
+        const near = clamp(z2, 0, 1);
+        const k = 0.45 + 0.55 * near;
+        const w = 16 * k * (0.7 + 0.3 * near) * (0.6 + 0.4 * mouth);
+        const h = 0.6 + 13 * mouth * k;
+        rect.setAttribute("x", (-w / 2).toFixed(2));
+        rect.setAttribute("y", (-h / 2).toFixed(2));
+        rect.setAttribute("width", w.toFixed(2));
+        rect.setAttribute("height", h.toFixed(2));
+        rect.setAttribute("rx", Math.min(w / 2, h / 2).toFixed(2));
+        m.setAttribute("transform", `translate(${(50 + x1 * R).toFixed(2)} ${(50 + y2 * R).toFixed(2)})`);
+        m.style.opacity = z2 < 0.05 ? "0" : "1";
+        rect.style.opacity = mouth < 0.05 ? "0" : "1";
+        /* the 🤔 mouth: flat from the left, its right end bending
+           down. One end down, not both — an arch with both ends down
+           read as sad. Sizes scale with depth like everything else
+           on the face. */
+        const fw = 8 * k * (0.7 + 0.3 * near);
+        const fh = 4 * k;
+        /* happy borrows the same stroke for a small smile, narrower
+           than the hmm: whichever mood is stronger draws it */
+        frown.setAttribute(
+          "d",
+          joy > squint
+            ? `M${(-fw * 0.6).toFixed(2)} ${(-fh * 0.3).toFixed(2)} Q0 ${(fh * 1.3).toFixed(2)} ${(fw * 0.6).toFixed(2)} ${(-fh * 0.3).toFixed(2)}`
+            : `M${(-fw).toFixed(2)} ${(-fh * 0.2).toFixed(2)} Q${(fw * 0.2).toFixed(2)} ${(-fh * 0.6).toFixed(2)} ${fw.toFixed(2)} ${(fh * 0.7).toFixed(2)}`,
+        );
+        frown.style.opacity = (Math.max(squint, joy) * (1 - mouth)).toFixed(2);
+      }
+
+      /* ── the hop, and asleep ──────────────────────────────────
+         Squash on the floor, stretch on the way up, a parabola in
+         the air, squash again on landing. Measured in the ball's
+         own size so a bigger ball jumps higher. Asleep it breathes:
+         a slow swell, nothing else moving. */
+      const svg = ballEl.current;
+      if (svg) {
+        const u = (now - hopAt) / 560;
+        let y = 0, sx = 1, sy = 1;
+        if (u >= 0 && u < 0.14) {
+          const a = u / 0.14;
+          sx = 1 + 0.14 * a; sy = 1 - 0.14 * a;
+        } else if (u >= 0.14 && u < 0.64) {
+          const v = (u - 0.14) / 0.5;
+          const s = 0.1 * (1 - v);
+          sx = 1 - s; sy = 1 + s;
+          y = -0.28 * Math.sin(Math.PI * v);
+        } else if (u >= 0.64 && u < 1) {
+          const q = 0.1 * Math.sin(Math.PI * ((u - 0.64) / 0.36));
+          sx = 1 + q; sy = 1 - q;
+        }
+        sx = 1 + (sx - 1) * hopAmp;
+        sy = 1 + (sy - 1) * hopAmp;
+        y *= hopAmp;
+        const breathe = 1 + 0.03 * sleep * Math.sin(now / 900);
+        /* the layout width, which a transform does not change */
+        const size = svg.clientWidth || 48;
+        svg.style.transform =
+          u >= 1 && sleep < 0.01
+            ? ""
+            : `translateY(${(y * size).toFixed(2)}px) scale(${(sx * breathe).toFixed(3)}, ${(sy * breathe).toFixed(3)})`;
+        svg.toggleAttribute("data-asleep", sleep > 0.7);
+      }
     };
 
     /* ── it only runs while it can be seen ───────────────────
@@ -342,6 +555,60 @@ export function EyeTracker({
       if (!seen || document.hidden) { raf = 0; prev = 0; return; }
       const dt = prev ? Math.min(2.5, (now - prev) / 16.67) : 1;
       prev = now;
+
+      /* ── what it is looking at, decided per frame ─────────────
+         A gaze target beats thinking beats the pointer. The pointer
+         target (p) is kept up to date underneath the other two, so
+         when they let go it is already looking at you. */
+      const mood = knobs.current;
+      const target = mood.gaze?.();
+      if (target) {
+        const g = target.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        /* thinking over a piece of text reads it again: the eyes
+           sweep slowly from one end of it to the other and back */
+        const across = mood.thinking ? 0.5 + 0.35 * Math.sin(now / 700) : 0.5;
+        const dx = g.left + g.width * across - (r.left + r.width / 2);
+        const dy = g.top + g.height / 2 - (r.top + r.height / 2);
+        const d = Math.hypot(dx, dy) || 1;
+        /* thinking turns less far, so the brows and mouth stay on
+           the side of the ball facing you */
+        const far = Math.min(mood.thinking ? 0.26 : 0.75, Math.tanh(d / 160) * 0.9);
+        t.tx = (dx / d) * far;
+        t.ty = (dy / d) * far;
+      } else if (mood.thinking) {
+        /* nothing to read: a little up and to the left */
+        t.tx = -0.18;
+        t.ty = -0.3;
+      } else if (mood.happy) {
+        /* smiling, it faces you: the pointer pulls it only a little,
+           so the ^ ^ and the cheeks stay on the front of the ball */
+        t.tx = p.tx * 0.35;
+        t.ty = p.ty * 0.35;
+      } else {
+        t.tx = p.tx;
+        t.ty = p.ty;
+      }
+      const ease =(v: number, to: number, rate: number) => (still ? to : v + (to - v) * Math.min(1, rate * dt));
+      squint = ease(squint, mood.thinking ? 1 : 0, 0.12);
+      mouth = ease(mouth, mood.speaking ? 1 : 0, 0.3);
+      /* not while it has anything to do: asleep only when it is
+         neither thinking, talking, reading nor being smiled at */
+      const drowsy =
+        !idle && !mood.thinking && !mood.speaking && !mood.happy && !target && now - lastActive > NAP_MS;
+      /* nods off slowly, wakes fast */
+      sleep = ease(sleep, drowsy ? 1 : 0, drowsy ? 0.015 : 0.3);
+      joy = ease(joy, mood.happy && !mood.thinking ? 1 : 0, 0.18);
+      /* the puppy head-tilt while thinking; a slight droop asleep */
+      lean = ease(lean, mood.thinking ? -12 : 8 * sleep, 0.08);
+      if (mood.speaking && !wasSpeaking) hop(1);
+      wasSpeaking = mood.speaking;
+      if (sleep > 0.3) {
+        /* asleep, the head drops forward */
+        t.tx = 0;
+        t.ty = 0.2;
+      }
+
       if (still) {
         t.x = t.tx;
         t.y = t.ty;
@@ -378,10 +645,11 @@ export function EyeTracker({
        as you arrive at its edge. */
     const frame = el.closest<HTMLElement>(within ?? ".bench-card, .dtl-block, .board, .sf-thumb") ?? el;
     const aim = (e: PointerEvent) => {
+      wake();
       const f = frame.getBoundingClientRect();
       if (e.clientX < f.left || e.clientX > f.right || e.clientY < f.top || e.clientY > f.bottom) {
-        t.tx = 0;
-        t.ty = 0;
+        p.tx = 0;
+        p.ty = 0;
         return;
       }
       const r = el.getBoundingClientRect();
@@ -390,10 +658,10 @@ export function EyeTracker({
       const d = Math.hypot(dx, dy) || 1;
       const reach = Math.max(60, Math.min(f.width, f.height) * 0.28);
       const far = Math.min(0.85, Math.tanh(d / reach) * (clamp(knobs.current.follow, 0, 100) / 100) * 1.5);
-      t.tx = (dx / d) * far;
-      t.ty = (dy / d) * far;
+      p.tx = (dx / d) * far;
+      p.ty = (dy / d) * far;
     };
-    const rest = () => { t.tx = 0; t.ty = 0; };
+    const rest = () => { p.tx = 0; p.ty = 0; };
 
     /* ── idle: straight ahead, and now and then a glance ──────
        Every 5 seconds it looks off in a random direction,
@@ -403,8 +671,8 @@ export function EyeTracker({
       const look = () => {
         const a = Math.random() * Math.PI * 2;
         const far = 0.45 + Math.random() * 0.25;
-        t.tx = Math.cos(a) * far;
-        t.ty = Math.sin(a) * far;
+        p.tx = Math.cos(a) * far;
+        p.ty = Math.sin(a) * far;
         glance = window.setTimeout(() => {
           rest();
           glance = window.setTimeout(look, 5000 - 900);
@@ -420,11 +688,16 @@ export function EyeTracker({
 
     window.addEventListener("pointermove", aim, { passive: true });
     document.documentElement.addEventListener("pointerleave", rest);
+    /* typing and tapping count as being here too, not only moving */
+    window.addEventListener("keydown", wake);
+    window.addEventListener("pointerdown", wake);
     return () => {
       cancelAnimationFrame(raf);
       unwatch();
       window.removeEventListener("pointermove", aim);
       document.documentElement.removeEventListener("pointerleave", rest);
+      window.removeEventListener("keydown", wake);
+      window.removeEventListener("pointerdown", wake);
     };
   }, [still, idle, within]);
 
@@ -480,6 +753,7 @@ export function EyeTracker({
       aria-label="A ball with two eyes that follows the cursor"
     >
       <svg
+        ref={ballEl}
         className="eyt-ball"
         viewBox="0 0 100 100"
         data-poke={pokes || undefined}
@@ -492,6 +766,17 @@ export function EyeTracker({
         </defs>
         <path ref={bodyEl} className="eyt-body" d={shown.current ? outline(shown.current) : body} />
         <g clipPath={`url(#${clip})`}>
+        <g ref={faceEl}>
+        {[0, 1].map((i) => (
+          <ellipse
+            key={`cheek-${i}`}
+            className="eyt-cheek"
+            style={{ opacity: 0 }}
+            ref={(n) => {
+              cheeks.current[i] = n;
+            }}
+          />
+        ))}
         {[0, 1].map((i) => (
           <g key={i} ref={(n) => { eyes.current[i] = n; }}>
             <rect
@@ -502,8 +787,32 @@ export function EyeTracker({
               height={eye.h}
               rx={eye.r}
             />
+            {/* the happy ^, drawn over the closing eye */}
+            <path className="eyt-arc" style={{ opacity: 0 }} />
           </g>
         ))}
+          <g ref={mouthEl} style={{ opacity: 0 }}>
+            <rect className="eyt-eye" style={{ opacity: 0 }} />
+            <path className="eyt-frown" style={{ opacity: 0 }} />
+          </g>
+          {[0, 1].map((i) => (
+            <path
+              key={i}
+              className="eyt-brow"
+              style={{ opacity: 0 }}
+              ref={(n) => {
+                brows.current[i] = n;
+              }}
+            />
+          ))}
+        </g>
+        </g>
+        {/* asleep: three z's float up off the top right, one after
+            another. Outside the clip, they leave the ball. */}
+        <g className="eyt-zzz" aria-hidden="true">
+          <text x="74" y="18">z</text>
+          <text x="74" y="18">z</text>
+          <text x="74" y="18">z</text>
         </g>
       </svg>
       {pokes ? (

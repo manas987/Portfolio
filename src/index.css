@@ -2235,10 +2235,11 @@ figure {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--ink);
+  /* No fill or shadow of its own: the eye ball is the button's face and carries its own
+     shadow (below), so when it hops nothing is left behind where it was. */
+  background: transparent;
   color: #fff;
   cursor: pointer;
-  box-shadow: inset 0 1px 1px #ffffff40, 0 14px 30px -12px #000000a0;
   transition: transform 180ms var(--ease-out);
 }
 
@@ -2250,6 +2251,10 @@ figure {
 .chat-bubble .eyt {
   width: 48px;
   height: 48px;
+}
+
+.chat-bubble .eyt-ball {
+  filter: drop-shadow(0 10px 12px #00000055);
 }
 
 .chat-panel {
@@ -2388,6 +2393,32 @@ figure {
   white-space: pre-wrap;
 }
 
+/* Each word of an answer arrives out of a blur, like the dust settling into it. Fill is
+   backwards only, so once a word has landed it carries no filter at all. */
+.chat-word {
+  /* Stays inline (no transform): an inline-block word would swallow the newlines between
+     paragraphs that the model sends inside the text. */
+  animation: word-in 650ms var(--ease-out) backwards;
+}
+
+@keyframes word-in {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+
+/* A grain of the puff from the ball's mouth. Placed entirely by its animation, from 0 0. */
+.chat-dust {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  border-radius: 50%;
+  background: var(--ink);
+  pointer-events: none;
+}
+
 .chat-turn[data-role="user"] {
   align-self: flex-end;
   max-width: 85%;
@@ -2492,6 +2523,7 @@ figure {
     transform: none !important;
   }
   .card-blob,
+  .chat-word,
   .chat-typing i {
     animation: none;
   }
@@ -2530,6 +2562,68 @@ figure {
 .eyt-body { fill: var(--fill-slab, #ffffff); }
 
 .eyt-eye { fill: var(--fill-on, #0b0b0d); }
+
+/* the thinking mouth: a stroke, not a shape, so its round ends
+   stay round at any width */
+.eyt-frown,
+.eyt-brow {
+  fill: none;
+  stroke: var(--fill-on, #0b0b0d);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.eyt-brow { stroke-width: 4.5; }
+
+.eyt-arc {
+  fill: none;
+  stroke: var(--fill-on, #0b0b0d);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+/* soft pink: blurred so the cheek glows rather than sitting on the
+   face as a disc */
+.eyt-cheek {
+  fill: #ff8fb1;
+  filter: blur(1.2px);
+}
+
+/* the hop squashes from the floor, so it scales from the bottom */
+.eyt-ball {
+  transform-origin: 50% 100%;
+}
+
+/* ── the z's ────────────────────────────────────────────────
+   Each drifts up and to the right, growing and fading, a third of
+   the cycle behind the last. */
+.eyt-zzz text {
+  fill: var(--fill-slab, #0b0b0d);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.eyt-ball[data-asleep] .eyt-zzz text {
+  animation: eyt-zzz 2.4s ease-out infinite;
+}
+
+.eyt-ball[data-asleep] .eyt-zzz text:nth-child(2) { animation-delay: 0.8s; }
+.eyt-ball[data-asleep] .eyt-zzz text:nth-child(3) { animation-delay: 1.6s; }
+
+@keyframes eyt-zzz {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(16px, -30px) scale(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eyt-ball[data-asleep] .eyt-zzz text { animation: none; }
+  .eyt-ball[data-asleep] .eyt-zzz text:first-child { opacity: 1; }
+}
 
 /* a press on the toy opens a chat bubble off its lower right: the
    pet's bubble, its square corner pointing back at the face */
